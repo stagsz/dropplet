@@ -1,0 +1,9 @@
+{
+  "appId": "com.processkit.app",
+  "appName": "ProcessKit",
+  "webDir": "www",
+  "ios": {
+    "contentInset": "never",
+    "scheme": "ProcessKit"
+  }
+}

@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f3d4c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-title" content="ProcessKit">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>ProcessKit</title>
+<style>
+:root{
+  --bg:#f4f6f7;--card:#ffffff;--ink:#14212b;--muted:#5b6b76;--line:#d5dde2;
+  --accent:#0f6b7d;--accent-ink:#ffffff;--warn:#b5532a;--ok:#2f7d4f;--field:#eef2f4;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0e1418;--card:#172128;--ink:#e6edf1;--muted:#93a4ae;--line:#2a3943;
+    --accent:#3fb0c4;--accent-ink:#06151a;--warn:#e88a5c;--ok:#6cc58f;--field:#1f2c34;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);
+  font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line);
+  padding:calc(env(safe-area-inset-top) + 10px) 16px 10px;display:flex;align-items:center;gap:12px}
+header h1{font-size:17px;margin:0;flex:1;text-align:center}
+header button{background:none;border:0;color:var(--accent);font:inherit;font-weight:600;min-width:56px;text-align:left;padding:6px 0}
+main{max-width:640px;margin:0 auto;padding:16px 16px calc(env(safe-area-inset-bottom) + 32px)}
+.tile{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);
+  border-radius:12px;padding:14px 16px;margin-bottom:10px;color:var(--ink);font:inherit;cursor:pointer}
+.tile b{display:block;font-size:16px}
+.tile span{color:var(--muted);font-size:13px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:12px}
+.card h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:0 0 10px}
+.row{display:flex;align-items:center;gap:10px;padding:6px 0}
+.row label{flex:1;font-size:14px}
+.row input,.row select{width:132px;background:var(--field);border:1px solid var(--line);color:var(--ink);
+  border-radius:8px;padding:8px 10px;font:inherit;text-align:right}
+.row select{text-align:left}
+.unit{width:52px;color:var(--muted);font-size:13px}
+.out{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.kpi{background:var(--field);border-radius:10px;padding:10px 12px}
+.kpi .v{font-size:19px;font-weight:650;font-variant-numeric:tabular-nums}
+.kpi .l{font-size:12px;color:var(--muted)}
+.note{font-size:13px;color:var(--muted);margin:8px 0 0}
+.flag{font-size:13px;margin-top:8px;padding:8px 10px;border-radius:8px;background:var(--field)}
+.flag.bad{color:var(--warn)} .flag.good{color:var(--ok)}
+.btn{display:block;width:100%;background:var(--accent);color:var(--accent-ink);border:0;border-radius:10px;
+  padding:13px;font:inherit;font-weight:650;margin-top:6px;cursor:pointer}
+svg{display:block;width:100%;height:auto}
+.small{font-size:12px;color:var(--muted);text-align:center;margin-top:20px}
+</style>
+</head>
+<body>
+<header><button id="back" hidden>Back</button><h1 id="title">ProcessKit</h1><span style="min-width:56px"></span></header>
+<main id="app"></main>
+<script src="calc.js"></script>
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+
+/* ---------- persistence ---------- */
+const store = {
+  get(k){ try{ return JSON.parse(localStorage.getItem("pk:"+k)) || {}; }catch(e){ return {}; } },
+  set(k,v){ try{ localStorage.setItem("pk:"+k, JSON.stringify(v)); }catch(e){} }
+};
+
+const {R,g,fmt,modules}=window.PK;
+
+/* ---------- rendering ---------- */
+function home(){
+  $("#title").textContent="ProcessKit"; $("#back").hidden=true;
+  $("#app").innerHTML = modules.map(m=>`<button class="tile" data-id="${m.id}"><b>${m.name}</b><span>${m.desc}</span></button>`).join("")
+    + `<p class="small">Screening calculations in SI units. Verify before design use.</p>`;
+  document.querySelectorAll(".tile").forEach(b=>b.onclick=()=>{location.hash=b.dataset.id;});
+}
+
+function view(m){
+  $("#title").textContent=m.name; $("#back").hidden=false;
+  const saved=store.get(m.id);
+  const rows=m.inputs.map(([k,label,unit,def])=>{
+    const val = saved[k] ?? (typeof def==="object" ? def.options[0] : def);
+    const ctrl = typeof def==="object"
+      ? `<select id="i_${k}">${def.options.map(o=>`<option${o===val?" selected":""}>${o}</option>`).join("")}</select>`
+      : `<input id="i_${k}" type="number" inputmode="decimal" step="any" value="${val}">`;
+    return `<div class="row"><label for="i_${k}">${label}</label>${ctrl}<span class="unit">${unit}</span></div>`;
+  }).join("");
+  $("#app").innerHTML=`<div class="card"><h2>Inputs</h2>${rows}</div>
+    <div class="card"><h2>Results</h2><div class="out" id="out"></div><div id="flags"></div><p class="note" id="note"></p></div>
+    <button class="btn" id="exp">Copy summary</button><button class="btn" id="csv" style="background:var(--field);color:var(--ink)">Export CSV</button>`;
+  const read=()=>{const v={};m.inputs.forEach(([k,,,def])=>{const el=$("#i_"+k);v[k]=typeof def==="object"?el.value:parseFloat(el.value);});return v;};
+  let last;
+  const run=()=>{
+    const v=read(); store.set(m.id,v);
+    const r=m.calc(v); last={v,r};
+    $("#out").innerHTML=r.kpis.map(([l,val,u])=>`<div class="kpi"><div class="v">${val} <small>${u}</small></div><div class="l">${l}</div></div>`).join("");
+    $("#flags").innerHTML=r.flags.map(([c,t])=>`<div class="flag ${c}">${t}</div>`).join("");
+    $("#note").textContent=r.note||"";
+  };
+  m.inputs.forEach(([k])=>$("#i_"+k).addEventListener("input",run));
+  run();
+  const lines=()=>[[m.name],[],["Input","Value","Unit"],...m.inputs.map(([k,l,u])=>[l,last.v[k],u]),[],["Result","Value","Unit"],...last.r.kpis];
+  const native = window.Capacitor?.isNativePlatform?.();
+  const P = window.Capacitor?.Plugins || {};
+  if (native) $("#exp").textContent="Share summary";
+  $("#exp").onclick=async()=>{
+    const t=lines().map(r=>r.join("\t")).join("\n");
+    try{
+      if(native && P.Share){ await P.Share.share({title:`ProcessKit - ${m.name}`,text:t}); return; }
+      await navigator.clipboard.writeText(t);
+      $("#exp").textContent="Copied";setTimeout(()=>$("#exp").textContent="Copy summary",1200);
+    }catch(e){}
+  };
+  $("#csv").onclick=async()=>{
+    const csv=lines().map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(",")).join("\n");
+    const name=`processkit-${m.id}.csv`;
+    try{
+      if(native && P.Filesystem && P.Share){
+        const w=await P.Filesystem.writeFile({path:name,data:csv,directory:"CACHE",encoding:"utf8"});
+        await P.Share.share({title:name,url:w.uri});
+        return;
+      }
+    }catch(e){ return; }
+    const a=document.createElement("a");
+    a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));
+    a.download=name; a.click();
+  };
+}
+
+function route(){
+  const m=modules.find(x=>x.id===location.hash.slice(1));
+  m?view(m):home(); window.scrollTo(0,0);
+}
+$("#back").onclick=()=>{location.hash="";};
+window.addEventListener("hashchange",route);
+route();
+if("serviceWorker" in navigator && !window.Capacitor?.isNativePlatform?.() && location.protocol.startsWith("http")){
+  navigator.serviceWorker.register("sw.js").catch(()=>{});
+}
+</script>
+</body>
+</html>

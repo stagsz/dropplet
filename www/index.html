@@ -41,6 +41,12 @@ main{max-width:640px;margin:0 auto;padding:16px 16px calc(env(safe-area-inset-bo
   border-radius:8px;padding:8px 10px;font:inherit;text-align:right}
 .row select{text-align:left}
 .unit{width:52px;color:var(--muted);font-size:13px}
+.info{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;margin-left:6px;
+  vertical-align:1px;border-radius:50%;border:1px solid var(--accent);background:none;color:var(--accent);
+  font:italic 600 12px/1 Georgia,serif;padding:0;cursor:pointer;position:relative}
+.info::after{content:"";position:absolute;inset:-12px}   /* 44px touch target */
+.info.on{background:var(--accent);color:var(--accent-ink)}
+.help{margin:0 0 6px;padding:8px 10px;border-radius:8px;background:var(--field);font-size:13px;color:var(--muted)}
 .out{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .kpi{background:var(--field);border-radius:10px;padding:10px 12px}
 .kpi .v{font-size:19px;font-weight:650;font-variant-numeric:tabular-nums}
@@ -86,11 +92,19 @@ function view(m){
     const ctrl = typeof def==="object"
       ? `<select id="i_${k}">${def.options.map(o=>`<option${o===val?" selected":""}>${o}</option>`).join("")}</select>`
       : `<input id="i_${k}" type="number" inputmode="decimal" step="any" value="${val}">`;
-    return `<div class="row"><label for="i_${k}">${label}</label>${ctrl}<span class="unit">${unit}</span></div>`;
+    const help = m.help?.[k];
+    const info = help ? `<button type="button" class="info" data-k="${k}" aria-label="Help: ${label}" aria-expanded="false" aria-controls="h_${k}">i</button>` : "";
+    return `<div class="row"><label for="i_${k}">${label}${info}</label>${ctrl}<span class="unit">${unit}</span></div>`
+      + (help ? `<p class="help" id="h_${k}" hidden>${help}</p>` : "");
   }).join("");
   $("#app").innerHTML=`<div class="card"><h2>Inputs</h2>${rows}</div>
     <div class="card"><h2>Results</h2><div class="out" id="out"></div><div id="flags"></div><p class="note" id="note"></p></div>
     <button class="btn" id="exp">Copy summary</button><button class="btn" id="csv" style="background:var(--field);color:var(--ink)">Export CSV</button>`;
+  document.querySelectorAll(".info").forEach(b=>b.onclick=e=>{
+    e.preventDefault();                                   // don't focus the input via the label
+    const p=$("#h_"+b.dataset.k), open=p.hidden;
+    p.hidden=!open; b.setAttribute("aria-expanded",String(open)); b.classList.toggle("on",open);
+  });
   const read=()=>{const v={};m.inputs.forEach(([k,,,def])=>{const el=$("#i_"+k);v[k]=typeof def==="object"?el.value:parseFloat(el.value);});return v;};
   let last;
   const run=()=>{

@@ -318,6 +318,94 @@ const modules = [
 ];
 
 
+/* ---------- input help: what each input means and what changing it does ---------- */
+const HELP = {
+line:{
+  phase:"Liquid: incompressible Darcy-Weisbach. Gas: compressible isothermal flow – also needs inlet pressure.",
+  Q:"Flow at inlet conditions. Velocity rises in proportion; pressure drop rises roughly with flow squared.",
+  D:"Pipe inside diameter (not nominal size). Larger D: velocity falls with D², pressure drop falls roughly with D⁵.",
+  L:"Pipe length plus equivalent length of fittings and valves. Liquid pressure drop is proportional to it; gas rises faster near choking.",
+  rho:"Density at inlet. Liquid: pressure drop scales with density. Gas: get it from the Gas Density calculator at the same pressure and temperature.",
+  mu:"Dynamic viscosity (water ≈ 1 cP, gases ≈ 0.01–0.02 cP). Sets the Reynolds number; matters most in laminar or transitional flow.",
+  eps:"Absolute wall roughness. Commercial steel 0.045 mm, plastic/drawn tube 0.0015 mm, old or cast iron 0.15–0.26 mm. Rougher pipe: higher friction in turbulent flow.",
+  P1:"Gas only. Absolute pressure at the line inlet. Higher pressure with the same flow: smaller relative pressure drop and less risk of choking.",
+},
+pump:{
+  Q:"Flow through the pump. Power rises in proportion. Line losses are entered separately, so update them if flow changes.",
+  rho:"Liquid density. Converts pressures to metres of liquid; power scales with density.",
+  Ps:"Absolute pressure in the suction vessel. Higher: more NPSH available and less differential head.",
+  Pd:"Absolute pressure at the discharge destination. Higher: more head and power.",
+  zs:"Liquid level above the pump centreline (negative for suction lift). Higher: more NPSH available, less head.",
+  zd:"Height of the discharge outlet above the pump centreline. Higher: more head.",
+  hs:"Friction loss in the suction line, in metres of liquid. Higher: less NPSH available, more head.",
+  hd:"Friction loss in the discharge line, in metres of liquid (use Line Sizing). Higher: more head and power.",
+  T:"Liquid temperature. Used for water vapour pressure when the vapour pressure input is 0. Hotter: lower NPSH available.",
+  Pv:"Leave 0 for water (calculated from temperature). For other liquids enter vapour pressure at pumping temperature. Higher: lower NPSH available.",
+  eta:"Pump efficiency (centrifugal typically 50–80%). Lower: more shaft power for the same duty.",
+},
+vsep:{
+  Qg:"Gas flow at operating pressure and temperature. Diameter grows with the square root of flow.",
+  rhog:"Gas density at operating conditions. Denser gas: lower allowable velocity, larger diameter.",
+  Ql:"Liquid flow. Liquid height grows with liquid flow × residence time.",
+  rhol:"Liquid density. Bigger liquid–gas density difference: higher allowable gas velocity, smaller diameter.",
+  K:"Souders-Brown factor. ≈0.07 m/s with a wire-mesh pad, 0.035–0.05 without. Higher K: smaller vessel but more liquid carry-over risk.",
+  tr:"Liquid residence time. Longer: taller vessel. Typically 2–5 min; more for foaming or degassing service.",
+},
+hsep:{
+  Qg:"Gas flow at operating conditions. More gas: larger diameter (re-entrainment) or longer vessel (droplet settling).",
+  rhog:"Gas density at operating conditions. Denser gas: slower droplet settling and lower re-entrainment limit.",
+  mug:"Gas viscosity, typically 0.01–0.02 cP. Higher: slower droplet settling, longer vessel when settling governs.",
+  Ql:"Liquid flow. More liquid: larger liquid section for the same hold-up and surge times.",
+  rhol:"Liquid density. Bigger density difference: faster droplet settling.",
+  dp:"Smallest droplet the gas section must remove. 100–150 µm is typical without a mist eliminator. Smaller: slower settling, longer vessel.",
+  K:"Limits gas velocity over the liquid surface so liquid is not picked up again. Lower: larger diameter.",
+  th:"Operating hold-up time between low and normal liquid level. Longer: more liquid volume, larger vessel.",
+  ts:"Surge time between normal and high liquid level. Longer: more liquid volume, larger vessel.",
+  hLL:"Low liquid level above the vessel bottom, set by level instrument and outlet nozzle. Higher: less usable liquid volume in a given vessel.",
+},
+tank:{
+  V:"Volume you need to use between minimum and maximum working levels.",
+  HD:"Height-to-diameter ratio. Higher: narrower, taller tank with higher pressure at the base.",
+  fb:"Freeboard above maximum level, as % of gross volume. Higher: bigger tank for the same working volume.",
+  dead:"Volume below the outlet that cannot be pumped out, as % of gross volume. Higher: bigger tank.",
+  rho:"Liquid density. Sets liquid mass and base pressure; does not change the dimensions.",
+},
+gas:{
+  P:"Absolute pressure. Density rises in proportion; actual flow falls in proportion.",
+  T:"Gas temperature. Hotter: lower density and higher actual flow (both in proportion to absolute temperature).",
+  MW:"Molecular weight. Air 28.96, natural gas ≈17–19, steam 18.02, CO₂ 44.01. Density is proportional to it.",
+  Z:"Compressibility factor: 1 for ideal gas, below 1 for most gases at high pressure. Density is inversely proportional to Z.",
+  Qn:"Flow at normal conditions (0 °C, 1 atm). Converted to actual flow at the pressure and temperature above.",
+},
+scrub:{
+  type:"Scrubber type. Decides which removal model applies and the typical-range checks.",
+  pol:"Particulate (dust, fume, mist) or soluble gas (HCl, NH₃, SO₂ into alkaline liquid). Decides which removal model applies.",
+  Q:"Gas flow at actual conditions. Sets tower diameter, liquid recirculation and fan power.",
+  T:"Gas temperature. In the venturi model, hotter gas is more viscous, which slightly lowers particle removal.",
+  P:"Absolute gas pressure. Affects particle slip in the venturi model (small effect near atmospheric).",
+  Cin:"Pollutant concentration entering. Scales load and outlet concentration; does not change removal efficiency.",
+  eff:"Required removal. Used for the outlet when removal is not predicted; otherwise the prediction is checked against it.",
+  LG:"Liquid-to-gas ratio. Higher: better wetting and higher venturi removal, but more pump power.",
+  head:"Pump head including spray-nozzle pressure. Pump power is proportional to it.",
+  etap:"Pump efficiency. Lower: more pump power.",
+  u:"Gas velocity in the empty tower (for a venturi: in the separator after it). Higher: smaller tower, more flooding/carry-over risk. Spray ≤3 m/s, packed ≤2.5 m/s.",
+  Hp:"Packing or contact height. For soluble gas, removal rises with height – each HOG of height is one transfer unit.",
+  vth:"Gas velocity in the venturi throat (40–150 m/s). Higher: finer droplets and higher removal, but pressure drop rises with velocity squared.",
+  d50:"Mass median particle diameter. Venturi removal falls steeply below about 1 µm.",
+  sg:"Spread of particle sizes. 1 = all the same size; 2–3 is typical for dust. Wider: more fines that escape and more coarse particles that are caught.",
+  rhop:"Particle density. Heavier particles hit droplets more easily: higher removal.",
+  fC:"Calvert's empirical factor: 0.25 for hydrophobic dust, about 0.5 for wettable or soluble particles. Higher: higher predicted removal.",
+  HOG:"Height of one gas-phase transfer unit. Packing 0.3–0.8 m, spray tower 1.5–3 m. Lower: more removal per metre of height.",
+  dp:"Gas-side pressure drop across the scrubber. Fan power is proportional to it.",
+  etaf:"Fan efficiency. Lower: more fan power.",
+  hrs:"Operating hours per year. Running costs are proportional to it.",
+  price:"Electricity price per kWh, in your currency. Energy cost is proportional to it.",
+  mu:"Make-up water for evaporation and bleed, as % of the recirculation flow. Water cost is proportional to it.",
+  wprice:"Water price per m³, in your currency.",
+},
+};
+modules.forEach(m=>{ m.help=HELP[m.id]||{}; });
+
 const api={R,g,T_CRIT,fmt,segmentArea,dropletVt,airViscosity,cunningham,venturiDropSize,calvertPenetration,frictionFactor,waterVapourPressure,modules};
 if(typeof module!=="undefined"&&module.exports) module.exports=api; else root.PK=api;
 })(typeof window!=="undefined"?window:globalThis);
